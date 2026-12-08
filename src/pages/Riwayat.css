@@ -1,0 +1,42 @@
+.riwayat-page { min-height: calc(100vh - 64px); background: var(--page); padding: 48px 0 72px; }
+.riwayat-header { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 28px; }
+.riwayat-header h1 { margin: 4px 0 0; font-size: clamp(1.6rem, 3vw, 2.15rem); }
+.riwayat-list { display: grid; gap: 16px; max-width: 1040px; }
+.riwayat-card { display: grid; grid-template-columns: minmax(170px, 220px) minmax(0, 1fr); gap: 22px; background: #fff; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; box-shadow: 0 8px 24px rgba(20, 52, 37, 0.045); }
+.riwayat-card--no-foto { grid-template-columns: minmax(0, 1fr); }
+.riwayat-foto { width: 100%; height: 160px; object-fit: cover; border-radius: 10px; background: #f0f5f2; }
+.riwayat-info { min-width: 0; }
+.riwayat-info .riwayat-foto-status { display: inline-block; border-radius: 6px; background: #fff7e6; color: #825b12; padding: 8px 10px; font-size: 0.75rem; }
+.riwayat-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.riwayat-top strong { color: var(--text); font-size: 1rem; letter-spacing: 0.015em; overflow-wrap: anywhere; }
+.riwayat-info p { color: var(--muted); font-size: 0.875rem; line-height: 1.55; margin: 9px 0; }
+.riwayat-info .riwayat-status-deskripsi { color: var(--text); font-size: 0.8125rem; margin: 8px 0; }
+.status { display: inline-block; border-radius: 999px; padding: 6px 11px; font-size: 0.75rem; font-weight: 700; line-height: 1.3; text-align: center; }
+.status--proses { background: #fff7e6; color: #9a6700; }
+.status--perjalanan { background: #eaf3ff; color: #175cd3; }
+.status--selesai { background: #e8f5ee; color: #18794e; }
+.status--tolak { background: #fdecec; color: #b42318; }
+.riwayat-detail { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; }
+.riwayat-toggle { border: 0; background: none; color: var(--green); font-weight: 700; padding: 8px 0; cursor: pointer; }
+.riwayat-kosong { max-width: 620px; margin: 60px auto; text-align: center; background: #fff; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 48px 24px; }
+.petugas-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+.btn-terima, .btn-tolak { min-height: 40px; border-radius: 8px; padding: 0 16px; font-weight: 700; cursor: pointer; transition: background 0.15s, border-color 0.15s, transform 0.15s; }
+.btn-terima { border: 0; background: var(--green); color: #fff; }
+.btn-tolak { border: 1px solid #efb3ad; background: #fff; color: #b42318; }
+.btn-terima:hover { background: var(--green-dark); }
+.btn-tolak:hover { background: #fff6f5; border-color: #df837b; }
+.btn-terima:disabled, .btn-tolak:disabled { opacity: 0.55; cursor: not-allowed; }
+.petugas-berat { display: grid; gap: 6px; max-width: 180px; color: var(--muted); font-size: 0.75rem; }
+.petugas-berat input { height: 36px; border: 1px solid var(--border); border-radius: 6px; padding: 0 8px; }
+.petugas-notifikasi { display: grid; justify-items: end; gap: 8px; }
+.petugas-notifikasi small, .petugas-notifikasi__aktif, .petugas-notifikasi__pesan { color: var(--muted); font-size: 0.6875rem; }
+@media (max-width: 639px) {
+  .riwayat-header { align-items: start; flex-direction: column; gap: 12px; }
+  .petugas-notifikasi { justify-items: start; }
+  .riwayat-page { padding-top: 32px; }
+  .riwayat-card, .riwayat-card--no-foto { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .riwayat-foto { width: 100%; height: 180px; }
+  .riwayat-top { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .petugas-actions { align-items: stretch; }
+  .petugas-actions .btn-terima, .petugas-actions .btn-tolak { flex: 1 1 100%; }
+}

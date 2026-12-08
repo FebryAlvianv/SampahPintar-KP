@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { bankSampah } from '../data/bankSampah.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import Chip from '../components/Chip.jsx'
@@ -20,8 +20,7 @@ function formatTanggal(d) {
 }
 
 /* Slot waktu tersedia */
-const SLOT_LANGSUNG = ['09.00', '10.00', '13.00', '14.00']
-const SLOT_JEMPUT = ['08.00', '09.00', '11.00', '14.00', '16.00']
+const SLOT_JEMPUT = ['08.00', '09.00', '10.00', '11.00', '12.00', '13.00', '14.00', '15.00', '16.00']
 
 /* ------------------------------------------------------------------ */
 /* Ikon Gembok Konsisten (SVG)                                         */
@@ -52,17 +51,26 @@ function IconGembok({ className = '', style }) {
 /* ------------------------------------------------------------------ */
 export default function Detail() {
   const { id } = useParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
   const { user } = useAuth()
   const bank = bankSampah.find((b) => b.id === id)
-
-  // Jenis layanan yang dipilih (tab)
-  const [layanan, setLayanan] = useState('langsung')
+  const layananDariUrl = searchParams.get('layanan')
+  const adaJemput = Boolean(bank?.layanan.includes('Jemput'))
+  const adaLangsung = Boolean(bank?.layanan.includes('Langsung'))
+  const pilihanLayananValid =
+    (layananDariUrl === 'langsung' && adaLangsung)
+    || (layananDariUrl === 'jemput' && adaJemput)
+  const [layanan, setLayanan] = useState(
+    pilihanLayananValid ? layananDariUrl : (adaLangsung ? 'langsung' : 'jemput')
+  )
+  const [layananTerkunci, setLayananTerkunci] = useState(pilihanLayananValid)
   // Slot waktu yang dipilih
   const [waktu, setWaktu] = useState(null)
   // Tanggal yang dipilih (default: hari ini)
   const todayISO = new Date().toISOString().split('T')[0]
   const [tanggal, setTanggal] = useState(todayISO)
+  const [errorJadwal, setErrorJadwal] = useState('')
 
   // Modal dialog kontak & kunci
   const [modalKontak, setModalKontak] = useState(false)
@@ -82,12 +90,33 @@ export default function Detail() {
   }
 
   /* Slot waktu yang ditampilkan sesuai tab */
-  const slotAktif = layanan === 'langsung' ? SLOT_LANGSUNG : SLOT_JEMPUT
+  const slotAktif = SLOT_JEMPUT
+  const hariTanggal = tanggal ? new Date(tanggal + 'T00:00:00').getDay() : -1
+  const slotTampil = hariTanggal === 6
+    ? slotAktif.filter((slot) => Number(slot.split('.')[0]) <= 12)
+    : hariTanggal === 0
+      ? []
+      : slotAktif
 
   /* Jika ganti tab, reset pilihan waktu */
   const gantiLayanan = (jenis) => {
     setLayanan(jenis)
+    setLayananTerkunci(true)
+    setSearchParams((params) => {
+      const nextParams = new URLSearchParams(params)
+      nextParams.set('layanan', jenis)
+      return nextParams
+    }, { replace: true })
     setWaktu(null)
+  }
+
+  const bukaPilihanLayanan = () => {
+    setLayananTerkunci(false)
+    setSearchParams((params) => {
+      const nextParams = new URLSearchParams(params)
+      nextParams.delete('layanan')
+      return nextParams
+    }, { replace: true })
   }
 
   /* Handler Hubungi Petugas */
@@ -101,7 +130,23 @@ export default function Detail() {
 
   /* Lanjutkan ke form */
   const lanjutkan = () => {
-    if (!waktu) return
+    const hari = new Date(tanggal + 'T00:00:00').getDay()
+    if (hari === 0) {
+      setErrorJadwal('Bank sampah tutup pada hari Minggu.')
+      return
+    }
+    if (layanan === 'jemput') {
+      if (!waktu) return
+      const jam = Number(waktu.split('.')[0])
+      if (hari === 6 && jam > 12) {
+        setErrorJadwal('Waktu layanan Sabtu maksimal pukul 12.00.')
+        return
+      }
+      if (hari >= 1 && hari <= 5 && (jam < 8 || jam > 16)) {
+        setErrorJadwal('Waktu layanan Senin–Jumat adalah 08.00–16.00.')
+        return
+      }
+    }
     // Jika layanan jemput dan belum login, tolak dan arahkan ke login
     if (layanan === 'jemput' && !user) {
       navigate(
@@ -109,7 +154,7 @@ export default function Detail() {
       )
       return
     }
-    navigate(`/ajukan/${bank.id}?layanan=${layanan}&waktu=${encodeURIComponent(waktu)}&tanggal=${tanggal}`)
+    navigate(`/ajukan/${bank.id}?layanan=${layanan}&waktu=${encodeURIComponent(waktu || '')}&tanggal=${tanggal}`)
   }
 
   /* Format tanggal terpilih ke Bahasa Indonesia */
@@ -118,11 +163,10 @@ export default function Detail() {
     return formatTanggal(d)
   })()
 
-  const adaJemput = bank.layanan.includes('Jemput')
-  const adaLangsung = bank.layanan.includes('Langsung')
-
-  const nomorWa = bank.kontak ? bank.kontak.replace(/^0/, '62') : '6281234567890'
-  const linkWa = `https://wa.me/${nomorWa}?text=${encodeURIComponent(`Halo ${bank.nama}, saya ingin bertanya perihal layanan pengelolaan dan penjemputan sampah.`)}`
+  const nomorWa = bank.kontak?.replace(/^0/, '62')
+  const linkWa = nomorWa
+    ? `https://wa.me/${nomorWa}?text=${encodeURIComponent(`Halo ${bank.nama}, saya ingin bertanya perihal layanan pengelolaan dan penjemputan sampah.`)}`
+    : null
 
   return (
     <main className="detail-page">
@@ -142,16 +186,12 @@ export default function Detail() {
         <div className="detail-layout">
           {/* ============ KOLOM KIRI: Info bank ============ */}
           <section className="detail-info" aria-label="Informasi bank sampah">
-            {/* Foto placeholder */}
             <div className="detail-info__foto">
-              <div className="detail-info__foto-placeholder" aria-hidden="true">
-                {bank.nama
-                  .split(' ')
-                  .map((w) => w[0])
-                  .join('')
-                  .slice(0, 3)}
-              </div>
-              <p className="detail-info__foto-label muted">Foto resmi unit</p>
+              <img
+                className="detail-info__foto-logo"
+                src="/bank-sampah-induk-surabaya.png"
+                alt="Logo Bank Sampah Induk Surabaya"
+              />
             </div>
 
             <h1 className="detail-info__nama">{bank.nama}</h1>
@@ -215,33 +255,45 @@ export default function Detail() {
               </span>
             </div>
 
-            {/* Tab layanan */}
-            <div className="detail-jadwal__tabs" role="group" aria-label="Jenis layanan">
-              {adaLangsung && (
-                <button
-                  id="tab-langsung"
-                  type="button"
-                  className={'detail-jadwal__tab' + (layanan === 'langsung' ? ' detail-jadwal__tab--active' : '')}
-                  aria-pressed={layanan === 'langsung'}
-                  onClick={() => gantiLayanan('langsung')}
-                >
-                  Penyerahan langsung
+            {layananTerkunci ? (
+              <>
+                <div className="detail-jadwal__tabs" aria-label="Layanan terpilih">
+                  <span className="detail-jadwal__tab detail-jadwal__tab--active detail-jadwal__tab--static">
+                    {layanan === 'jemput' ? 'Penjemputan' : 'Penyerahan langsung'}
+                  </span>
+                </div>
+                <button type="button" className="detail-jadwal__ubah-layanan" onClick={bukaPilihanLayanan}>
+                  Ubah pilihan layanan
                 </button>
-              )}
-              {adaJemput && (
-                <button
-                  id="tab-jemput"
-                  type="button"
-                  className={'detail-jadwal__tab' + (layanan === 'jemput' ? ' detail-jadwal__tab--active' : '')}
-                  aria-pressed={layanan === 'jemput'}
-                  onClick={() => gantiLayanan('jemput')}
-                  style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
-                >
-                  <span>Penjemputan</span>
-                  {!user && <IconGembok style={{ color: 'currentColor' }} />}
-                </button>
-              )}
-            </div>
+              </>
+            ) : (
+              <div className="detail-jadwal__tabs" role="group" aria-label="Jenis layanan">
+                {adaLangsung && (
+                  <button
+                    id="tab-langsung"
+                    type="button"
+                    className={'detail-jadwal__tab' + (layanan === 'langsung' ? ' detail-jadwal__tab--active' : '')}
+                    aria-pressed={layanan === 'langsung'}
+                    onClick={() => gantiLayanan('langsung')}
+                  >
+                    Penyerahan langsung
+                  </button>
+                )}
+                {adaJemput && (
+                  <button
+                    id="tab-jemput"
+                    type="button"
+                    className={'detail-jadwal__tab' + (layanan === 'jemput' ? ' detail-jadwal__tab--active' : '')}
+                    aria-pressed={layanan === 'jemput'}
+                    onClick={() => gantiLayanan('jemput')}
+                    style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                  >
+                    <span>Penjemputan</span>
+                    {!user && <IconGembok style={{ color: 'currentColor' }} />}
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* KONDISI TAB PENJEMPUTAN BAGI PENGGUNA BELUM LOGIN */}
             {layanan === 'jemput' && !user ? (
@@ -251,8 +303,7 @@ export default function Detail() {
                 </div>
                 <h3 className="detail-lock-box__title">Penjemputan Khusus Pengguna Masuk</h3>
                 <p className="detail-lock-box__desc">
-                  Pengguna yang belum login belum bisa meminta penjemputan. Anda tetap dapat melihat katalog dan detail layanan, atau beralih ke Penyerahan Langsung.
-                  Silakan masuk terlebih dahulu untuk mengajukan penjemputan ke alamat Anda.
+                  Pengguna yang belum login belum bisa meminta penjemputan. Silakan masuk terlebih dahulu untuk melanjutkan permintaan penjemputan.
                 </p>
                 <div className="detail-lock-box__actions">
                   <Button
@@ -261,40 +312,10 @@ export default function Detail() {
                   >
                     Masuk Sekarang
                   </Button>
-                  <Button variant="outline" onClick={() => gantiLayanan('langsung')}>
-                    Ganti ke Penyerahan Langsung
-                  </Button>
                 </div>
               </div>
             ) : (
               <>
-                {/* Opsi Penjemputan dalam tab penyerahan langsung */}
-                {layanan === 'langsung' && adaJemput && (
-                  <div className="detail-penjemputan-option">
-                    <div className="detail-penjemputan-option__header">
-                      <span className="detail-penjemputan-option__icon" aria-hidden="true">
-                        🚚
-                      </span>
-                      <div>
-                        <span className="detail-penjemputan-option__title">
-                          Tidak sempat antar langsung ke lokasi?
-                        </span>
-                        <p className="detail-penjemputan-option__desc">
-                          {bank.nama} juga menyediakan layanan penjemputan ke rumah
-                          {user ? '. Klik tombol berikut untuk meminta penjemputan.' : ' (khusus pengguna yang sudah masuk).'}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn--outline detail-penjemputan-option__btn"
-                      onClick={() => gantiLayanan('jemput')}
-                    >
-                      Beralih ke Layanan Jemput &rarr;
-                    </button>
-                  </div>
-                )}
-
                 {/* Tanggal */}
                 <div className="detail-jadwal__baris">
                   <label className="detail-jadwal__label" htmlFor="jadwal-tanggal">
@@ -306,29 +327,37 @@ export default function Detail() {
                     className="detail-jadwal__date-input"
                     value={tanggal}
                     min={todayISO}
-                    onChange={(e) => setTanggal(e.target.value)}
+                    onChange={(e) => {
+                      const nilai = e.target.value
+                      setTanggal(nilai)
+                      setWaktu(null)
+                      const hari = new Date(nilai + 'T00:00:00').getDay()
+                      setErrorJadwal(hari === 0 ? 'Bank sampah tutup pada hari Minggu.' : '')
+                    }}
                     aria-label="Pilih tanggal"
                   />
                   <span className="detail-jadwal__date-label muted">{tanggalFormatted}</span>
                 </div>
 
                 {/* Waktu */}
-                <div className="detail-jadwal__baris">
-                  <label className="detail-jadwal__label">Waktu</label>
-                  <div className="detail-jadwal__slot-grid" role="group" aria-label="Pilih waktu">
-                    {slotAktif.map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        className={'detail-jadwal__slot' + (waktu === s ? ' detail-jadwal__slot--active' : '')}
-                        aria-pressed={waktu === s}
-                        onClick={() => setWaktu(s)}
-                      >
-                        {s}
-                      </button>
-                    ))}
+                {layanan === 'jemput' && (
+                  <div className="detail-jadwal__baris">
+                    <label className="detail-jadwal__label">Waktu</label>
+                    <div className="detail-jadwal__slot-grid" role="group" aria-label="Pilih waktu">
+                      {slotTampil.map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          className={'detail-jadwal__slot' + (waktu === s ? ' detail-jadwal__slot--active' : '')}
+                          aria-pressed={waktu === s}
+                          onClick={() => setWaktu(s)}
+                        >
+                          {s}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Info box */}
                 <div className="detail-jadwal__info-box" role="note">
@@ -338,20 +367,26 @@ export default function Detail() {
                       : 'Poin ditentukan saat sampah ditimbang di lokasi'}
                   </p>
                   <p className="detail-jadwal__info-teks">
-                    Pastikan sampah sudah dipilah dan dibersihkan sebelum disetor atau dijemput.
+                    {layanan === 'jemput'
+                      ? 'Pastikan sampah sudah dipilah dan dibersihkan sebelum waktu penjemputan.'
+                      : 'Bawa sampah yang sudah dipilah dan dibersihkan ke bank sampah sesuai jadwal.'}
                   </p>
                 </div>
+
+                {errorJadwal && (
+                  <p className="field__error" role="alert" style={{ marginBottom: '12px' }}>{errorJadwal}</p>
+                )}
 
                 {/* Tombol lanjutkan */}
                 <button
                   type="button"
                   className={
                     'btn btn--primary btn--block detail-jadwal__lanjut' +
-                    (!waktu ? ' detail-jadwal__lanjut--disabled' : '')
+                    (layanan === 'jemput' && !waktu ? ' detail-jadwal__lanjut--disabled' : '')
                   }
                   onClick={lanjutkan}
-                  disabled={!waktu}
-                  aria-disabled={!waktu}
+                  disabled={layanan === 'jemput' && !waktu}
+                  aria-disabled={layanan === 'jemput' && !waktu}
                 >
                   Lanjutkan Pengajuan {layanan === 'jemput' ? 'Penjemputan' : 'Setor Langsung'}
                 </button>
@@ -384,7 +419,7 @@ export default function Detail() {
               </div>
               <div className="modal-dialog__info-row">
                 <span className="modal-dialog__info-label">Nomor WhatsApp:</span>
-                <span className="modal-dialog__info-val">{bank.kontak || '0812-3456-7890'}</span>
+                <span className="modal-dialog__info-val">{bank.kontak || 'Belum tersedia'}</span>
               </div>
               <div className="modal-dialog__info-row">
                 <span className="modal-dialog__info-label">Jam Layanan:</span>
@@ -396,15 +431,19 @@ export default function Detail() {
               <Button variant="outline" onClick={() => setModalKontak(false)}>
                 Tutup
               </Button>
-              <a
-                href={linkWa}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn--primary"
-                style={{ textDecoration: 'none' }}
-              >
-                Chat WhatsApp
-              </a>
+              {linkWa ? (
+                <a
+                  href={linkWa}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn--primary"
+                  style={{ textDecoration: 'none' }}
+                >
+                  Chat WhatsApp
+                </a>
+              ) : (
+                <span className="muted" role="status">Nomor WhatsApp belum tersedia.</span>
+              )}
             </div>
           </div>
         </div>

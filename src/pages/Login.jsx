@@ -1,194 +1,230 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Button from '../components/Button.jsx'
 import Input from '../components/Input.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
+import { supabaseConfigured } from '../lib/supabase.js'
 import './Login.css'
 
-/* ------------------------------------------------------------------ */
-/* Sub-komponen: Form Pengguna Umum                                     */
-/* ------------------------------------------------------------------ */
 function FormPenggunaUmum({ redirect }) {
   const navigate = useNavigate()
-  const { login } = useAuth()
-
-  const [form, setForm] = useState({ nama: '', wa: '', alamat: '' })
+  const { register, login, loginWithGoogle, kirimUlangVerifikasi } = useAuth()
+  const [mode, setMode] = useState('daftar')
+  const [form, setForm] = useState({ nama: '', wa: '', alamat: '', email: '', password: '' })
   const [errors, setErrors] = useState({})
-  const [showBanner, setShowBanner] = useState(false)
-  const [sukses, setSukses] = useState(false)
+  const [pesan, setPesan] = useState('')
+  const [pesanSukses, setPesanSukses] = useState('')
+  const [sedangKirim, setSedangKirim] = useState(false)
+  const [perluVerifikasi, setPerluVerifikasi] = useState(false)
 
-  const ubah = (e) => {
-    const { name, value } = e.target
-    setForm((prev) => ({ ...prev, [name]: value }))
-    // Hapus error field yang sedang diketik
-    if (errors[name]) {
-      setErrors((prev) => ({ ...prev, [name]: '' }))
-    }
-    if (showBanner) setShowBanner(false)
-    if (sukses) setSukses(false)
+  const ubah = (event) => {
+    const { name, value } = event.target
+    setForm((previous) => ({ ...previous, [name]: value }))
+    setErrors((previous) => ({ ...previous, [name]: '' }))
+    setPesan('')
+    setPesanSukses('')
+    if (name === 'email') setPerluVerifikasi(false)
   }
 
-  const validasi = () => {
-    const err = {}
-    if (!form.nama.trim()) {
-      err.nama = 'Nama lengkap wajib diisi.'
+  const submit = async (event) => {
+    event.preventDefault()
+    const validation = {}
+    if (!form.email.trim()) validation.email = 'Email wajib diisi.'
+    if (!form.password) validation.password = 'Kata sandi wajib diisi.'
+    if (mode === 'daftar' && form.password && form.password.length < 8) {
+      validation.password = 'Kata sandi minimal 8 karakter.'
     }
-    const waClean = form.wa.trim()
-    const waRegex = /^08\d{8,11}$/
-    if (!waClean) {
-      err.wa = 'Nomor harus diawali 08 dan berisi 10\u201313 angka.'
-    } else if (!waRegex.test(waClean)) {
-      err.wa = 'Nomor harus diawali 08 dan berisi 10\u201313 angka.'
+    if (mode === 'daftar') {
+      if (!form.nama.trim()) validation.nama = 'Nama lengkap wajib diisi.'
+      if (!/^08\d{8,11}$/.test(form.wa.trim())) validation.wa = 'Nomor WhatsApp harus diawali 08 dan berisi 10–13 angka.'
+      if (!form.alamat.trim()) validation.alamat = 'Alamat wajib diisi.'
     }
-    if (!form.alamat.trim()) {
-      err.alamat = 'Alamat wajib diisi.'
-    }
-    return err
-  }
-
-  const submit = (e) => {
-    e.preventDefault()
-    const err = validasi()
-    if (Object.keys(err).length > 0) {
-      setErrors(err)
-      setShowBanner(true)
-      setSukses(false)
+    if (Object.keys(validation).length) {
+      setErrors(validation)
       return
     }
-    setErrors({})
-    setShowBanner(false)
-    // Simpan data ke auth context dan arahkan ke halaman target (atau katalog layanan)
-    login({ nama: form.nama, wa: form.wa, alamat: form.alamat, jenis: 'umum' })
-    navigate(redirect || '/layanan')
+
+    setSedangKirim(true)
+    setPesan('')
+    setPesanSukses('')
+    try {
+      if (mode === 'daftar') {
+        const result = await register(form)
+        if (result.emailConfirmationRequired) {
+          setPesanSukses('Akun berhasil dibuat. Periksa email untuk verifikasi, lalu masuk dengan akun tersebut.')
+          setMode('masuk')
+          return
+        }
+        navigate(redirect || '/layanan')
+        return
+      }
+
+      const signedInUser = await login(form.email, form.password)
+      navigate(redirect || (signedInUser.role === 'umum' ? '/layanan' : signedInUser.role === 'admin' ? '/admin' : '/petugas'))
+    } catch (error) {
+      const emailBelumTerverifikasi = error.code === 'email_not_confirmed'
+        || error.message?.toLowerCase().includes('email not confirmed')
+      setPerluVerifikasi(emailBelumTerverifikasi)
+      setPesan(error.message || 'Tidak dapat memproses akun. Coba lagi.')
+    } finally {
+      setSedangKirim(false)
+    }
   }
 
-  const lanjutTanpaMasuk = () => {
-    navigate(redirect || '/layanan')
+  const masukDenganGoogle = async () => {
+    setSedangKirim(true)
+    setPesan('')
+    try {
+      await loginWithGoogle(redirect)
+    } catch (error) {
+      setPesan(error.message || 'Login Google gagal dimulai.')
+      setSedangKirim(false)
+    }
   }
 
-  if (sukses) {
-    return (
-      <div className="login__sukses" role="alert">
-        <span className="login__sukses-icon" aria-hidden="true">&#10003;</span>
-        <h2 className="login__sukses-judul">Data berhasil disimpan!</h2>
-        <p className="login__sukses-teks">
-          Halo, <strong>{form.nama}</strong>! Anda telah masuk sebagai Pengguna Umum.
-          Silakan jelajahi layanan bank sampah di Surabaya.
-        </p>
-        <p className="login__sukses-note">
-          (Catatan: Ini adalah simulasi antarmuka. Data tersimpan di sesi peramban Anda.)
-        </p>
-        <Button block onClick={() => navigate(redirect || '/layanan')}>
-          Lihat Layanan
-        </Button>
-        <Button
-          block
-          variant="outline"
-          className="login__sukses-ulang"
-          onClick={() => { setSukses(false); setForm({ nama: '', wa: '', alamat: '' }) }}
-        >
-          Kembali ke Form
-        </Button>
-      </div>
-    )
+  const kirimUlangEmail = async () => {
+    setSedangKirim(true)
+    setPesan('')
+    setPesanSukses('')
+    try {
+      await kirimUlangVerifikasi(form.email)
+      setPesanSukses('Email verifikasi baru dikirim. Buka tautan terbaru di inbox atau folder Spam.')
+    } catch (error) {
+      setPesan(error.message || 'Email verifikasi gagal dikirim ulang.')
+    } finally {
+      setSedangKirim(false)
+    }
   }
 
   return (
     <form className="login__form" onSubmit={submit} noValidate>
-      {showBanner && (
-        <div className="login__banner-error" role="alert" aria-live="assertive">
-          <span className="login__banner-icon" aria-hidden="true">!</span>
-          Data belum lengkap. Periksa kolom yang ditandai merah.
-        </div>
+      {pesan && <div className="login__banner-error" role="alert">{pesan}</div>}
+      {pesanSukses && <p className="login__message-success" role="status">{pesanSukses}</p>}
+      <p className="login__petugas-teks">
+        {mode === 'daftar'
+          ? 'Buat akun untuk mengajukan dan memantau transaksi dari perangkat mana pun.'
+          : 'Masuk untuk melihat riwayat dan status transaksi Anda.'}
+      </p>
+
+      {mode === 'daftar' && (
+        <>
+          <Input id="login-nama" name="nama" label="Nama Lengkap" placeholder="Nama sesuai KTP"
+            autoComplete="name" value={form.nama} onChange={ubah} error={errors.nama} />
+          <Input id="login-wa" name="wa" label="Nomor WhatsApp" placeholder="Contoh: 081234567890"
+            type="tel" inputMode="numeric" autoComplete="tel" value={form.wa} onChange={ubah} error={errors.wa} />
+          <Input id="login-alamat" name="alamat" label="Alamat" placeholder="Jalan, kelurahan, kecamatan"
+            autoComplete="street-address" value={form.alamat} onChange={ubah} error={errors.alamat} />
+        </>
       )}
-
-      <Input
-        id="login-nama"
-        name="nama"
-        label="Nama Lengkap"
-        placeholder="Nama sesuai KTP"
-        autoComplete="name"
-        value={form.nama}
-        onChange={ubah}
-        error={errors.nama}
-      />
-
-      <Input
-        id="login-wa"
-        name="wa"
-        label="Nomor WhatsApp"
-        placeholder="Contoh: 081234567890"
-        type="tel"
-        inputMode="numeric"
-        autoComplete="tel"
-        value={form.wa}
-        onChange={ubah}
-        error={errors.wa}
-      />
-
-      <Input
-        id="login-alamat"
-        name="alamat"
-        label="Alamat"
-        placeholder="Jalan, kelurahan, kecamatan"
-        autoComplete="street-address"
-        value={form.alamat}
-        onChange={ubah}
-        error={errors.alamat}
-      />
-
-      <div className="login__actions">
-        <Button type="submit" block>
-          Masuk
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          block
-          onClick={lanjutTanpaMasuk}
-        >
-          Lanjut tanpa masuk
-        </Button>
-      </div>
+      <Input id="login-email-umum" name="email" label="Email" placeholder="nama@email.com"
+        type="email" autoComplete="email" value={form.email} onChange={ubah} error={errors.email} />
+      <Input id="login-password-umum" name="password" label="Kata Sandi" placeholder="Minimal 8 karakter"
+        type="password" autoComplete={mode === 'daftar' ? 'new-password' : 'current-password'}
+        value={form.password} onChange={ubah} error={errors.password} />
+      <Button type="submit" block disabled={sedangKirim}>
+        {sedangKirim ? 'Memproses...' : mode === 'daftar' ? 'Buat Akun' : 'Masuk'}
+      </Button>
+      {perluVerifikasi && mode === 'masuk' && (
+        <button type="button" className="login__mode-toggle" disabled={sedangKirim}
+          onClick={() => { void kirimUlangEmail() }}>
+          {sedangKirim ? 'Mengirim...' : 'Kirim ulang email verifikasi'}
+        </button>
+      )}
+      <div className="login__divider"><span>atau</span></div>
+      <button type="button" className="login__google-button" disabled={sedangKirim}
+        onClick={() => { void masukDenganGoogle() }}>
+        <span className="login__google-mark" aria-hidden="true">G</span>
+        Lanjutkan dengan Google
+      </button>
+      <button type="button" className="login__mode-toggle"
+        disabled={sedangKirim}
+        onClick={() => { setMode(mode === 'daftar' ? 'masuk' : 'daftar'); setPesan(''); setPesanSukses('') }}>
+        {mode === 'daftar' ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar'}
+      </button>
     </form>
   )
 }
 
-/* ------------------------------------------------------------------ */
-/* Sub-komponen: Form Petugas                                           */
-/* ------------------------------------------------------------------ */
-function FormPetugas() {
+function FormPetugas({ redirect }) {
+  const navigate = useNavigate()
+  const { login, loginWithGoogle, logout } = useAuth()
+  const [form, setForm] = useState({ email: '', password: '' })
+  const [pesan, setPesan] = useState('')
+  const [sedangKirim, setSedangKirim] = useState(false)
+
+  const masukPetugas = async (event) => {
+    event.preventDefault()
+    setPesan('')
+    setSedangKirim(true)
+    try {
+      const signedInUser = await login(form.email, form.password)
+      if (signedInUser.role !== 'petugas' && signedInUser.role !== 'admin') {
+        await logout()
+        setPesan('Akun ini belum diberi akses petugas. Hubungi admin bank sampah.')
+        return
+      }
+      navigate(redirect || (signedInUser.role === 'admin' ? '/admin' : '/petugas'))
+    } catch (error) {
+      setPesan(error.message || 'Tidak dapat masuk. Periksa email dan kata sandi.')
+    } finally {
+      setSedangKirim(false)
+    }
+  }
+
+  const masukDenganGoogle = async () => {
+    setSedangKirim(true)
+    setPesan('')
+    try {
+      await loginWithGoogle(redirect || '/petugas')
+    } catch (error) {
+      setPesan(error.message || 'Login Google gagal dimulai.')
+      setSedangKirim(false)
+    }
+  }
+
   return (
-    <div className="login__petugas-info" role="status">
-      <div className="login__petugas-icon" aria-hidden="true">&#128296;</div>
-      <p className="login__petugas-teks">
-        Fitur login petugas belum tersedia. Sistem autentikasi petugas
-        memerlukan backend dan kebijakan akses yang belum ditentukan.
-        Hubungi administrator untuk informasi lebih lanjut.
-      </p>
-    </div>
+    <form className="login__form" onSubmit={masukPetugas} noValidate>
+      {pesan && <div className="login__banner-error" role="alert">{pesan}</div>}
+      <p className="login__petugas-teks">Masuk dengan akun Supabase yang telah diberi peran petugas atau admin.</p>
+      <Input id="login-email-petugas" name="email" label="Email" placeholder="nama@email.com"
+        type="email" autoComplete="username" value={form.email}
+        onChange={(event) => setForm((previous) => ({ ...previous, email: event.target.value }))} />
+      <Input id="login-password-petugas" name="password" label="Kata Sandi" placeholder="Masukkan kata sandi"
+        type="password" autoComplete="current-password" value={form.password}
+        onChange={(event) => setForm((previous) => ({ ...previous, password: event.target.value }))} />
+      <Button type="submit" block disabled={sedangKirim}>
+        {sedangKirim ? 'Memeriksa akun...' : 'Masuk sebagai Petugas'}
+      </Button>
+      <div className="login__divider"><span>atau</span></div>
+      <button type="button" className="login__google-button" disabled={sedangKirim}
+        onClick={() => { void masukDenganGoogle() }}>
+        <span className="login__google-mark" aria-hidden="true">G</span>
+        Masuk petugas dengan Google
+      </button>
+    </form>
   )
 }
 
-/* ------------------------------------------------------------------ */
-/* Komponen utama: Halaman Login                                        */
-/* ------------------------------------------------------------------ */
 export default function Login() {
+  const { authError, loading, user } = useAuth()
   const [searchParams] = useSearchParams()
-  const [jenis, setJenis] = useState('umum') // 'umum' | 'petugas'
-
-  const redirect = searchParams.get('redirect') || '/layanan'
+  const navigate = useNavigate()
+  const [jenis, setJenis] = useState('umum')
+  const redirectParam = searchParams.get('redirect')
+  const redirect = redirectParam || ''
   const pesan = searchParams.get('pesan')
+
+  useEffect(() => {
+    if (loading || !user) return
+    navigate(redirect || (user.role === 'umum' ? '/layanan' : user.role === 'admin' ? '/admin' : '/petugas'), { replace: true })
+  }, [loading, user, redirect, navigate])
 
   return (
     <div className="login-page">
-      {/* Kolom kiri: panel hijau muda */}
       <aside className="login__panel" aria-label="Informasi SampahPintar">
         <div className="login__panel-content">
           <div className="login__logo" aria-hidden="true">S</div>
-          <h1 className="login__tagline">
-            Kelola pengajuan sampah dengan lebih teratur.
-          </h1>
+          <h1 className="login__tagline">Kelola pengajuan sampah dengan lebih teratur.</h1>
           <p className="login__desc">
             Masuk untuk meminta penjemputan sampah terpilah, menghubungi pengurus
             bank sampah di Surabaya, dan memantau status pengajuan Anda.
@@ -196,58 +232,31 @@ export default function Login() {
         </div>
       </aside>
 
-      {/* Kolom kanan: form */}
       <main className="login__main" id="main-content">
         <div className="login__card">
-          {pesan && (
-            <div
-              style={{
-                background: '#fff8eb',
-                border: '1px solid #fed7aa',
-                borderRadius: '8px',
-                padding: '12px 14px',
-                color: '#9a3412',
-                fontSize: '0.8125rem',
-                fontWeight: 600,
-                marginBottom: '16px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-              }}
-              role="alert"
-            >
-              <span aria-hidden="true">🔒</span>
-              <span>{pesan}</span>
+          {pesan && <div className="login__banner-error" role="alert">{pesan}</div>}
+          {authError && <div className="login__banner-error" role="alert">{authError}</div>}
+          {!supabaseConfigured && (
+            <div className="login__banner-error" role="alert">
+              Supabase belum dikonfigurasi. Isi URL proyek dan publishable/anon key di file .env.
             </div>
           )}
+          <h2 className="login__title">{jenis === 'umum' ? 'Akun SampahPintar' : 'Masuk Petugas'}</h2>
+          <p className="login__subtitle">Data akun dan transaksi tersimpan di Supabase.</p>
 
-          <h2 className="login__title">Masuk ke SampahPintar</h2>
-          <p className="login__subtitle">Isi data berikut untuk melanjutkan.</p>
-
-          {/* Pilihan jenis pengguna */}
           <div className="login__tabs" role="group" aria-label="Pilih jenis pengguna">
-            <button
-              id="tab-umum"
-              type="button"
+            <button id="tab-umum" type="button"
               className={'login__tab' + (jenis === 'umum' ? ' login__tab--active' : '')}
-              aria-pressed={jenis === 'umum'}
-              onClick={() => setJenis('umum')}
-            >
+              aria-pressed={jenis === 'umum'} onClick={() => setJenis('umum')}>
               Pengguna Umum
             </button>
-            <button
-              id="tab-petugas"
-              type="button"
+            <button id="tab-petugas" type="button"
               className={'login__tab' + (jenis === 'petugas' ? ' login__tab--active' : '')}
-              aria-pressed={jenis === 'petugas'}
-              onClick={() => setJenis('petugas')}
-            >
+              aria-pressed={jenis === 'petugas'} onClick={() => setJenis('petugas')}>
               Petugas
             </button>
           </div>
-
-          {/* Konten form sesuai jenis */}
-          {jenis === 'umum' ? <FormPenggunaUmum redirect={redirect} /> : <FormPetugas />}
+          {jenis === 'umum' ? <FormPenggunaUmum redirect={redirect} /> : <FormPetugas redirect={redirect} />}
         </div>
       </main>
     </div>

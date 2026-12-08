@@ -4,16 +4,40 @@ import Button from './Button.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import './Navbar.css'
 
-const menu = [
+const menuUmum = [
   { to: '/', label: 'Beranda', end: true },
   { to: '/layanan', label: 'Layanan' },
+  { to: '/riwayat', label: 'Riwayat' },
   { to: '/tentang', label: 'Tentang' },
 ]
 
 export default function Navbar() {
   const [open, setOpen] = useState(false)
-  const { user, logout } = useAuth()
+  const [logoutError, setLogoutError] = useState('')
+  const { user, logout, authError } = useAuth()
+  const menu = user?.role === 'admin'
+    ? [
+        { to: '/', label: 'Beranda', end: true },
+        { to: '/petugas', label: 'Permintaan Petugas' },
+        { to: '/admin', label: 'Kelola Akun' },
+      ]
+    : user?.role === 'petugas'
+    ? [
+        { to: '/', label: 'Beranda', end: true },
+        { to: '/petugas', label: 'Permintaan Petugas' },
+        { to: '/riwayat', label: 'Semua Transaksi' },
+      ]
+    : menuUmum
   const tutup = () => setOpen(false)
+  const keluar = async () => {
+    setLogoutError('')
+    try {
+      await logout()
+      tutup()
+    } catch (error) {
+      setLogoutError(`Gagal keluar: ${error.message}`)
+    }
+  }
 
   return (
     <header className="navbar">
@@ -52,7 +76,7 @@ export default function Navbar() {
               <button
                 type="button"
                 className="navbar__keluar"
-                onClick={() => { logout(); tutup() }}
+                onClick={() => { void keluar() }}
               >
                 Keluar
               </button>
@@ -67,6 +91,9 @@ export default function Navbar() {
           )}
         </nav>
       </div>
+      {(logoutError || authError) && (
+        <p className="navbar__error" role="alert">{logoutError || authError}</p>
+      )}
     </header>
   )
 }

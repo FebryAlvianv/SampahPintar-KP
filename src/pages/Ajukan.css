@@ -230,6 +230,39 @@
   text-align: center;
 }
 
+.ajukan-upload {
+  width: 100%;
+  border: 1px dashed #b9cbbf;
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  background: #fbfdfc;
+  font-size: 0.8125rem;
+}
+.ajukan-upload-name {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.ajukan-foto-preview {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  margin-top: 10px;
+}
+.ajukan-submit-error {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 1px solid #f5c5c5;
+  border-radius: 8px;
+  background: #fdeaea;
+  color: #b91c1c;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
 .ajukan-sukses-icon {
   width: 56px;
   height: 56px;
@@ -256,15 +289,39 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   background: var(--green);
   color: #fff;
   padding: 12px 16px;
+}
+
+.ajukan-tiket-code-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
 }
 
 .ajukan-tiket-code {
   font-size: 1.125rem;
   font-weight: 700;
   letter-spacing: 0.05em;
+  overflow-wrap: anywhere;
+}
+
+.ajukan-tiket-category {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  padding: 5px 10px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .ajukan-tiket-card .ajukan-konfirmasi-list {

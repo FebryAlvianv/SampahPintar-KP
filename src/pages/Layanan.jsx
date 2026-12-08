@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
-import { bankSampah } from '../data/bankSampah.js'
+import { bankSampah, JENIS_SAMPAH } from '../data/bankSampah.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import Chip from '../components/Chip.jsx'
 import Button from '../components/Button.jsx'
@@ -9,7 +9,6 @@ import './Layanan.css'
 /* ------------------------------------------------------------------ */
 /* Konstanta filter                                                   */
 /* ------------------------------------------------------------------ */
-const JENIS_SAMPAH = ['Plastik', 'Kertas', 'Kardus', 'Botol']
 const JENIS_LAYANAN = [
   { nilai: 'Langsung', label: 'Penyerahan langsung' },
   { nilai: 'Jemput', label: 'Penjemputan' },
@@ -43,7 +42,7 @@ function IconGembok({ className = '' }) {
 /* ------------------------------------------------------------------ */
 /* Komponen Kartu Bank Sampah                                         */
 /* ------------------------------------------------------------------ */
-function KartuBankSampah({ bank, user, onAksiTerkunci, onBukaKontak }) {
+function KartuBankSampah({ bank, user, jenisLayananTerpilih, onAksiTerkunci, onBukaKontak }) {
   const navigate = useNavigate()
 
   const handleMintaJemput = () => {
@@ -52,6 +51,14 @@ function KartuBankSampah({ bank, user, onAksiTerkunci, onBukaKontak }) {
     } else {
       navigate(`/layanan/${bank.id}?layanan=jemput`)
     }
+  }
+
+  const handlePilihLayanan = (jenis) => {
+    if (jenis === 'jemput') {
+      handleMintaJemput()
+      return
+    }
+    navigate(`/layanan/${bank.id}?layanan=langsung`)
   }
 
   const handleHubungi = () => {
@@ -67,11 +74,13 @@ function KartuBankSampah({ bank, user, onAksiTerkunci, onBukaKontak }) {
       <div className="kartu__header">
         <h3 className="kartu__nama">{bank.nama}</h3>
         <div className="kartu__chips">
-          {bank.layanan.map((l) => (
-            <Chip key={l} variant={l === 'Jemput' ? 'yellow' : 'green'}>
-              {l}
-            </Chip>
-          ))}
+          {bank.layanan
+            .filter((layanan) => !jenisLayananTerpilih || layanan === jenisLayananTerpilih)
+            .map((l) => (
+              <Chip key={l} variant={l === 'Jemput' ? 'yellow' : 'green'}>
+                {l}
+              </Chip>
+            ))}
         </div>
       </div>
       <p className="kartu__lokasi">{bank.lokasi}</p>
@@ -99,16 +108,25 @@ function KartuBankSampah({ bank, user, onAksiTerkunci, onBukaKontak }) {
             <span>Hubungi</span>
           </button>
 
-          {/* Tombol Jemput (Solid: latar hijau tua, teks putih) */}
-          <button
-            type="button"
-            className={`kartu__btn kartu__btn--jemput${!user ? ' kartu__btn--locked' : ''}`}
-            onClick={handleMintaJemput}
-            aria-label={user ? `Minta penjemputan dari ${bank.nama}` : `Minta penjemputan dari ${bank.nama} (Silakan masuk terlebih dahulu)`}
-          >
-            {!user && <IconGembok className="kartu__btn-icon-lock" />}
-            <span>Jemput</span>
-          </button>
+          {jenisLayananTerpilih ? (
+            <button
+              type="button"
+              className="kartu__btn kartu__btn--jemput"
+              onClick={() => handlePilihLayanan(jenisLayananTerpilih === 'Jemput' ? 'jemput' : 'langsung')}
+            >
+              <span>{jenisLayananTerpilih === 'Jemput' ? 'Jemput' : 'Setor langsung'}</span>
+            </button>
+          ) : bank.layanan.includes('Jemput') && (
+            <button
+              type="button"
+              className={`kartu__btn kartu__btn--jemput${!user ? ' kartu__btn--locked' : ''}`}
+              onClick={handleMintaJemput}
+              aria-label={user ? `Minta penjemputan dari ${bank.nama}` : `Minta penjemputan dari ${bank.nama} (Silakan masuk terlebih dahulu)`}
+            >
+              {!user && <IconGembok className="kartu__btn-icon-lock" />}
+              <span>Jemput</span>
+            </button>
+          )}
         </div>
       </div>
     </article>
@@ -162,8 +180,10 @@ function ModalAksiTerkunci({ modalData, onClose, onLogin }) {
 function ModalHubungiPetugas({ modalData, onClose }) {
   if (!modalData?.open || !modalData?.bank) return null
   const bank = modalData.bank
-  const nomorWa = bank.kontak ? bank.kontak.replace(/^0/, '62') : '6281234567890'
-  const linkWa = `https://wa.me/${nomorWa}?text=${encodeURIComponent(`Halo ${bank.nama}, saya ingin menanyakan informasi penyetoran / penjemputan sampah.`)}`
+  const nomorWa = bank.kontak?.replace(/^0/, '62')
+  const linkWa = nomorWa
+    ? `https://wa.me/${nomorWa}?text=${encodeURIComponent(`Halo ${bank.nama}, saya ingin menanyakan informasi penyetoran / penjemputan sampah.`)}`
+    : null
 
   return (
     <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
@@ -187,7 +207,7 @@ function ModalHubungiPetugas({ modalData, onClose }) {
           </div>
           <div className="modal-dialog__info-row">
             <span className="modal-dialog__info-label">WhatsApp:</span>
-            <span className="modal-dialog__info-val">{bank.kontak || '0812-3456-7890'}</span>
+            <span className="modal-dialog__info-val">{bank.kontak || 'Belum tersedia'}</span>
           </div>
           <div className="modal-dialog__info-row">
             <span className="modal-dialog__info-label">Jam Layanan:</span>
@@ -199,15 +219,19 @@ function ModalHubungiPetugas({ modalData, onClose }) {
           <Button variant="outline" onClick={onClose}>
             Tutup
           </Button>
-          <a
-            href={linkWa}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn--primary"
-            style={{ textDecoration: 'none' }}
-          >
-            Chat WhatsApp
-          </a>
+          {linkWa ? (
+            <a
+              href={linkWa}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn--primary"
+              style={{ textDecoration: 'none' }}
+            >
+              Chat WhatsApp
+            </a>
+          ) : (
+            <span className="muted" role="status">Nomor WhatsApp belum tersedia.</span>
+          )}
         </div>
       </div>
     </div>
@@ -438,6 +462,7 @@ export default function Layanan() {
                     key={b.id}
                     bank={b}
                     user={user}
+                    jenisLayananTerpilih={filterAktif.layanan.length === 1 ? filterAktif.layanan[0] : null}
                     onAksiTerkunci={bukaAksiTerkunci}
                     onBukaKontak={(bank) => setModalKontak({ open: true, bank })}
                   />

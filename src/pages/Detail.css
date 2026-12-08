@@ -59,31 +59,18 @@
   gap: 16px;
 }
 
-/* Foto placeholder */
+/* Logo unit bank sampah */
 .detail-info__foto {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
 }
 
-.detail-info__foto-placeholder {
-  width: 140px;
-  height: 140px;
-  border-radius: 50%;
-  background: var(--panel);
-  border: 2px solid var(--border);
-  display: grid;
-  place-items: center;
-  font-size: 2rem;
-  font-weight: 800;
-  color: var(--green);
-  letter-spacing: -0.02em;
-}
-
-.detail-info__foto-label {
-  font-size: 0.75rem;
-  margin: 0;
+.detail-info__foto-logo {
+  display: block;
+  width: min(100%, 360px);
+  height: auto;
+  object-fit: contain;
 }
 
 /* Info teks */
@@ -162,8 +149,10 @@
   height: 40px;
   border: none;
   background: #fff;
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--text);
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
@@ -180,6 +169,27 @@
   outline-offset: -1px;
   border-radius: 7px;
   z-index: 1;
+}
+
+.detail-jadwal__tab--static {
+  cursor: default;
+}
+
+.detail-jadwal__ubah-layanan {
+  align-self: flex-start;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  color: var(--green);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.detail-jadwal__ubah-layanan:hover {
+  text-decoration: underline;
 }
 
 .detail-jadwal__tab:not(.detail-jadwal__tab--active):hover {
@@ -430,11 +440,6 @@
     grid-template-columns: 1fr;
   }
 
-  .detail-info__foto-placeholder {
-    width: 110px;
-    height: 110px;
-    font-size: 1.5rem;
-  }
 }
 
 @media (max-width: 639px) {

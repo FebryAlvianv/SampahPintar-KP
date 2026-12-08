@@ -257,6 +257,47 @@
   margin: 0;
 }
 
+.login__mode-toggle {
+  border: 0;
+  background: none;
+  color: var(--green);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 4px 0;
+}
+.login__mode-toggle:disabled, .login__google-button:disabled { cursor: not-allowed; opacity: 0.6; }
+.login__divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 0.75rem; }
+.login__divider::before, .login__divider::after { content: ''; height: 1px; flex: 1; background: var(--border); }
+.login__google-button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.login__google-button:hover { background: #f8faf9; }
+.login__google-mark { font-size: 1rem; font-weight: 800; color: #4285f4; }
+.login__message-success {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #b7dfc8;
+  border-radius: 8px;
+  background: #e8f5ee;
+  color: #18794e;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
 /* ================================================================== */
 /* Responsivitas                                                        */
 /* ================================================================== */

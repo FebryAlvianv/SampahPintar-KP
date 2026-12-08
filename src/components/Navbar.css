@@ -55,6 +55,7 @@
   cursor: pointer; transition: color 0.15s, border-color 0.15s;
 }
 .navbar__keluar:hover { color: var(--green); border-color: var(--green); }
+.navbar__error { margin: 0; padding: 8px 16px; color: #b42318; background: #fdecec; font-size: 0.75rem; text-align: center; }
 
 @media (max-width: 639px) {
   .navbar__toggle { display: flex; }

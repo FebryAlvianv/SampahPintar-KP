@@ -1,0 +1,17 @@
+.admin-page { min-height: calc(100vh - 64px); background: var(--page); padding: 40px 0 64px; }
+.admin-header { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 24px; }
+.admin-header h1 { margin: 4px 0 8px; }
+.admin-header p:not(.eyebrow), .admin-hint { color: var(--muted); font-size: 0.875rem; }
+.admin-empty { max-width: 720px; margin: 40px auto; text-align: center; background: #fff; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 40px 24px; }
+.admin-table-wrap { overflow-x: auto; background: #fff; border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.admin-table { width: 100%; border-collapse: collapse; min-width: 680px; }
+.admin-table th, .admin-table td { padding: 14px 16px; text-align: left; border-bottom: 1px solid var(--border); font-size: 0.8125rem; }
+.admin-table th { color: var(--muted); background: #f8faf9; font-weight: 700; }
+.admin-table select { min-width: 160px; height: 36px; border: 1px solid var(--border); border-radius: 6px; padding: 0 8px; background: #fff; }
+.admin-message { padding: 12px 14px; border-radius: 8px; font-size: 0.875rem; }
+.admin-message--error { color: #b42318; background: #fdecec; }
+.admin-message--success { color: #18794e; background: #e8f5ee; }
+.admin-hint { margin-bottom: 16px; }
+@media (max-width: 639px) {
+  .admin-header { align-items: start; flex-direction: column; }
+}

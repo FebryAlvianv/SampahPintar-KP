@@ -33,11 +33,28 @@ export default function Beranda() {
               <Button to="/tentang" variant="outline">Tentang SampahPintar</Button>
             </div>
           </div>
-          <div className="hero__photo">Ganti dengan foto asli</div>
+          <div className="hero__photo">
+            <img src="/bank-sampah-induk-surabaya.png" alt="Logo Bank Sampah Induk Surabaya" />
+          </div>
         </section>
 
         <section className="cari">
-          <h2 className="h2">Apa yang ingin Anda cari?</h2>
+          <section className="jam-operasional" aria-label="Jam operasional bank sampah">
+            <div>
+              <p className="eyebrow">Jam Operasional</p>
+              <h2 className="h2">Informasi layanan bank sampah</h2>
+            </div>
+            <dl>
+              <div><dt>Senin–Jumat</dt><dd>08.00–16.00</dd></div>
+              <div><dt>Sabtu</dt><dd>08.00–12.00</dd></div>
+              <div><dt>Minggu</dt><dd>Tutup</dd></div>
+            </dl>
+          </section>
+          <div className="cari__heading">
+            <p className="eyebrow">Jelajahi layanan</p>
+            <h2 className="h2">Temukan bank sampah yang tepat untuk Anda</h2>
+            <p className="muted">Cari berdasarkan nama atau lokasi, lalu pilih cara penyaluran sampah.</p>
+          </div>
           <form className="cari__form" onSubmit={cari}>
             <input
               className="field__input cari__input"
